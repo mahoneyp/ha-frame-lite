@@ -15,7 +15,7 @@
     card_margin: 0
   cards:
     - type: custom:button-card
-      template: frame_rail
+      template: frame_rail_lite
       view_layout:
         grid-area: rail
 

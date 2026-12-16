@@ -1,0 +1,37 @@
+# EXAMPLE view: copy views/ to private/views/ and use your own entities.
+# Calendar: month view by default (day, 3 days and week too). Tap an empty spot to add an event, an event
+# for details; hold and drag to move. Calendars marked readonly in household.yaml can't be changed.
+- title: Calendar
+  path: calendar
+  icon: mdi:calendar-month-outline
+  theme: Frame
+  type: custom:grid-layout
+  layout:
+    grid-template-columns: 88px minmax(0, 1fr)
+    grid-template-rows: 100vh
+    grid-template-areas: '"rail main"'
+    margin: 0
+    padding: 0
+    card_margin: 0
+  cards:
+    - type: custom:button-card
+      template: frame_rail_lite
+      view_layout:
+        grid-area: rail
+
+    - type: custom:layout-card
+      layout_type: custom:grid-layout
+      view_layout:
+        grid-area: main
+      layout:
+        grid-template-columns: minmax(0, 1fr)
+        grid-template-rows: 1fr
+        height: calc(100vh - 36px)
+        padding: 18px
+        margin: 0
+        card_margin: 0
+      cards:
+        - type: custom:button-card
+          template: frame_calendar
+          variables:
+            view: month

@@ -38,8 +38,10 @@ frame:
         who: sam
       - entity: calendar.birthdays
         who: birthdays
+        readonly: true
       - entity: calendar.holidays
         who: holidays
+        readonly: true
     categories:
       - id: birthdays
         name: Birthday

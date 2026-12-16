@@ -7,6 +7,7 @@
 #   frame_todo        open items of a to-do list; tap one to tick it off
 #   frame_light_lite  frame_light without the grain and glow animation (slow screens)
 #   frame_switch      on/off tile for a switch, in the same look as the light tiles
+#   frame_rail_lite   frame_rail with the small clock always at the bottom
 #
 # Overrides of frame.css need a :host prefix: frame.css is an adopted stylesheet and comes later in the cascade.
 # Anything you can tap needs `pointer-events: auto`: button-card turns pointer events off for cards whose
@@ -242,3 +243,23 @@ frame_switch:
           <i class="lt-fill"></i><span class="lt-ico"><ha-icon icon="${variables.icon}"></ha-icon></span>
           <b>${fx.esc(variables.name)}</b><span class="lt-sub">${sub}</span></div>`;
       ]]]
+
+# The rail as tall as the screen, with the small clock pinned to the bottom. frame_rail relies on a chain of
+# height: 100% through button-card's elements; when one link isn't resolved at first render (seen on the
+# Chrome 88 frame), the spacer collapses and the clock sits right under the buttons.
+# extra_styles replaces frame_rail's own, so its phone layout (top bar under 768 px) is repeated here.
+frame_rail_lite:
+  template: frame_rail
+  extra_styles: |
+    :host .rail { height: 100vh; box-sizing: border-box; }
+    :host .rail-clock { margin-top: auto; }
+    @media (max-width: 767px) {
+      :host { position: fixed !important; top: 0; left: 0; right: 0; z-index: 10; }
+      ha-card {
+        height: calc(var(--frame-rail-h, 56px) + env(safe-area-inset-top, 0px)) !important;
+        padding-top: env(safe-area-inset-top, 0px) !important;
+        border-right: 0 !important; border-bottom: 2px solid #111111 !important;
+      }
+      :host .rail { height: 100%; }
+      :host .rail-clock { margin-top: 0; }
+    }

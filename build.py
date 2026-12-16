@@ -59,7 +59,7 @@ def patch(templates):
 
 def build():
     templates = {}
-    for f in ("household.yaml", "core.yaml", "lite.yaml"):  # later files may extend earlier ones
+    for f in ("household.yaml", "core.yaml", "calendar.yaml", "lite.yaml"):  # later files may extend earlier ones
         templates.update(yaml.safe_load(mine(f"templates/{f}").read_text(encoding="utf-8")))
     patch(templates)
     views = []

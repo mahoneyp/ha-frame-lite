@@ -6,6 +6,8 @@ A Home Assistant wall dashboard for a cheap digital photo frame, in the paper-an
 
 - **Home:** big clock, weather with a "what to wear" hint and the next 12 hours, who's home, the next
   calendar event with a countdown, and the week
+- **Calendar:** month view (day, 3 days and week too), in each person's colour. Tap to add an event, hold
+  and drag to move one; holidays and birthdays are read-only
 - **Trash:** weekly pickup with recycling every other week. Orange the day before, red from 7 PM until
   someone taps **Done**
 - **Laundry:** washer and dryer, running or idle, with low battery warnings
@@ -16,7 +18,8 @@ A Home Assistant wall dashboard for a cheap digital photo frame, in the paper-an
 ## What you need
 
 - Home Assistant with [HACS](https://hacs.xyz): **button-card**, **layout-card**, and optionally **kiosk-mode**
-- The ha-frame-starter runtime in `/config/www/frame/` (`frame.js`, `frame.css`) registered as the dashboard
+- The ha-frame-starter runtime in `/config/www/frame/` (`frame.js`, `frame.css`, and `calendar.js` from its
+  calendar module) registered as the dashboard
   resource `/local/frame/frame.js?v=1`, and its `Frame` theme. See the starter's
   [getting started](https://github.com/mahoneyp/ha-frame-starter/blob/main/docs/getting-started.md).
 - Python 3 with `pyyaml` and `websockets` (`pip install pyyaml websockets`)
@@ -45,9 +48,10 @@ with its startup code wrapped in an async function. Copy it over `/config/www/fr
 
 ```
 templates/core.yaml        the starter's modules, unchanged; small fixes are PATCHES in build.py
+templates/calendar.yaml    the starter's calendar page (optional/calendar), unchanged; needs its calendar.js
 templates/lite.yaml        this dashboard's modules: frame_trash, frame_laundry, frame_todo, frame_switch, ...
 templates/household.yaml   example household (people, calendars, weather)
-views/                     example pages: Home, Lights, Cameras
+views/                     example pages: Home, Calendar, Lights, Cameras
 www/frame/frame.js         the starter runtime, fixed for Chrome 88
 build.py                   merges it all into one dashboard config and deploys it
 bump_resource.py           changes ?v= of the frame.js resource
@@ -63,6 +67,8 @@ Things worth knowing if you change it:
   for this dashboard only.
 - **Trash rules:** `pickup_day`, `recycling_even_weeks` and `warn_hour` in `templates/lite.yaml`. Done is
   stored in `input_datetime.trash_out`, so automations can use it too.
+- **The rail** (`frame_rail_lite`) is sized to the screen with the clock pinned to the bottom; on Chrome 88 the
+  starter's `height: 100%` chain didn't always resolve, leaving the clock right under the buttons.
 - **12-hour clocks:** `build.py` patches `frame_next` so "8:00 AM" fits the big countdown.
 
 ## Credits
