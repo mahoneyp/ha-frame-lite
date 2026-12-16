@@ -14,6 +14,12 @@ frame:
   double_tap_action:
     action: none
   variables:
+    # Planes overhead (www/frame/flights.js): needs the Flightradar24 integration. radius_km as set there
+    # (in metres); clouds: false skips the 3D clouds behind the flight card, which slow screens can't keep up with.
+    flights:
+      entity: sensor.flightradar24_current_in_area
+      radius_km: 5
+      clouds: false
     people:
       - id: alex
         name: Alex
