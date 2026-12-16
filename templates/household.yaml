@@ -1,0 +1,97 @@
+# EXAMPLE household: the base template `frame` from ha-frame-starter (templates/frame.yaml).
+# Copy this file to private/templates/household.yaml and fill in your own people, calendars and weather;
+# build.py uses the private copy when it exists. Every module inherits from it.
+frame:
+  show_name: false
+  show_icon: false
+  show_state: false
+  show_label: false
+  show_ripple: false
+  tap_action:
+    action: none
+  hold_action:
+    action: none
+  double_tap_action:
+    action: none
+  variables:
+    people:
+      - id: alex
+        name: Alex
+        person: person.alex
+        color: "#60A5FA"
+        ink: "#111111"
+      - id: sam
+        name: Sam
+        person: person.sam
+        color: "#008000"
+        ink: "#FFFFFF"
+    family:
+      id: family
+      name: Everyone
+      color: "#D62F6E"
+      ink: "#FFFFFF"
+      icon: mdi:star
+    calendars:
+      - entity: calendar.alex
+        who: alex
+      - entity: calendar.sam
+        who: sam
+      - entity: calendar.birthdays
+        who: birthdays
+      - entity: calendar.holidays
+        who: holidays
+    categories:
+      - id: birthdays
+        name: Birthday
+        color: "#FF69B4"
+        ink: "#111111"
+        icon: mdi:cake-variant
+      - id: holidays
+        name: Holiday
+        color: "#3B3934"
+        ink: "#FFFFFF"
+        icon: mdi:flag-variant
+    # weather: current conditions. forecast: optional second entity for the hourly forecast, for when
+    # your current-conditions entity has none (frame_weather is patched in build.py to read it)
+    weather: weather.home
+    forecast: weather.home_hourly
+    cover_travel: {}
+    text: {}
+    # Helpers from /local/frame/frame.js (already installed), parsed once per page.
+    # Also adds the fonts (Archivo, Instrument Serif) to the page once, for this dashboard only: fonts
+    # can't be loaded from inside a card, and a dashboard resource would load them on every dashboard.
+    fx: |
+      [[[
+        if (!document.getElementById('frame-fonts')) {
+          const l = document.createElement('link');
+          l.id = 'frame-fonts';
+          l.rel = 'stylesheet';
+          l.href = 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..100,400..800&family=Instrument+Serif:ital@0;1&display=swap';
+          document.head.appendChild(l);
+        }
+        return window.frame && window.frame.fx.call(this, states, hass, variables);
+      ]]]
+  styles:
+    card:
+      - padding: 0
+      - background: none
+      - box-shadow: none
+      - border: none
+      - border-radius: 0
+      - height: 100%
+      - overflow: visible
+    grid:
+      - grid-template-areas: '"body"'
+      - grid-template-columns: 1fr
+      - grid-template-rows: 1fr
+      - height: 100%
+    custom_fields:
+      body:
+        - height: 100%
+        - width: 100%
+        - min-width: 0
+        - white-space: normal
+        - overflow: hidden
+        - text-overflow: clip
+        - text-align: left
+        - justify-self: stretch

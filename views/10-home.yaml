@@ -1,0 +1,133 @@
+# EXAMPLE view: copy views/ to private/views/ and use your own entities.
+# Home, for a 1200 × 800 landscape frame: clock, weather and who's home on top; the next event big;
+# the week below; trash, laundry and the to-do list on the right.
+- title: Home
+  path: home
+  icon: mdi:view-dashboard-outline
+  theme: Frame
+  type: custom:grid-layout
+  layout:
+    grid-template-columns: 88px minmax(0, 1fr)
+    grid-template-rows: 100vh
+    grid-template-areas: '"rail main"'
+    margin: 0
+    padding: 0
+    card_margin: 0
+  cards:
+    - type: custom:button-card
+      template: frame_rail
+      view_layout:
+        grid-area: rail
+
+    - type: custom:layout-card
+      layout_type: custom:grid-layout
+      view_layout:
+        grid-area: main
+      layout:
+        grid-template-columns: repeat(24, minmax(0, 1fr))
+        grid-template-rows: 172px 196px minmax(0, 1fr)
+        grid-template-areas: |
+          "clock clock clock clock clock clock clock clock clock wx wx wx wx wx wx wx wx wx wx who who who who who"
+          "next next next next next next next next next next next next next next side side side side side side side side side side"
+          "week week week week week week week week week week week week week week side side side side side side side side side side"
+        grid-gap: 14px
+        height: calc(100vh - 36px)
+        padding: 18px
+        margin: 0
+        card_margin: 0
+      cards:
+        - type: custom:button-card
+          template: frame_clock
+          view_layout:
+            grid-area: clock
+          extra_styles: |
+            :host .clk { display: grid; align-content: end; justify-items: start; }
+            :host .clk-time { font-size: 132px; }
+            :host .clk-time small { font-size: 32px; }
+            :host .clk-date { font-size: 23px; margin-top: 12px; }
+            :host .clk-date b { font-size: 17px; }
+
+        - type: custom:button-card
+          template: frame_weather
+          view_layout:
+            grid-area: wx
+          variables:
+            coat_below: 46
+            jacket_below: 59
+            sweater_below: 70
+          extra_styles: |
+            :host .wx-temp { font-size: 92px; }
+            :host .wx-top { gap: 12px; }
+            :host .wx-say { font-size: 22px; }
+
+        - type: custom:button-card
+          template: frame_people
+          triggers_update:
+            - person.alex
+            - person.sam
+          view_layout:
+            grid-area: who
+
+        - type: custom:button-card
+          template: frame_next
+          view_layout:
+            grid-area: next
+          extra_styles: |
+            :host .hero { padding: 18px 22px; }
+            :host .hero-main { flex: 1 0 45%; }
+            :host .hero-title { font-size: 64px; }
+            :host .hero--empty .hero-title { font-size: 42px; }
+            :host .hero-meta { font-size: 18px; }
+            :host .hero-count { font-size: 136px; }
+            :host .hero-count small { font-size: 17px; margin-top: 10px; }
+            :host .hc-t { white-space: nowrap; }
+            :host .hc-t em { font-style: normal; font-size: .3em; letter-spacing: 0; margin-left: .12em; font-stretch: 80%; }
+
+        - type: custom:button-card
+          template: frame_agenda
+          view_layout:
+            grid-area: week
+          variables:
+            max: 9
+
+        - type: custom:layout-card
+          layout_type: custom:grid-layout
+          view_layout:
+            grid-area: side
+          layout:
+            grid-template-columns: 1fr
+            grid-template-rows: min-content min-content minmax(0, 1fr)
+            grid-gap: 12px
+            height: 100%
+            margin: 0
+            padding: 0
+            card_margin: 0
+          cards:
+            - type: custom:button-card
+              template: frame_trash
+              triggers_update:
+                - input_datetime.trash_out
+
+            - type: custom:button-card
+              template: frame_laundry
+              triggers_update:
+                - input_boolean.washer_running
+                - input_boolean.dryer_running
+                - sensor.washer_vibration_battery
+                - sensor.dryer_vibration_battery
+              variables:
+                items:
+                  - entity: input_boolean.washer_running
+                    name: Washer
+                    icon: mdi:washing-machine
+                    battery: sensor.washer_vibration_battery
+                  - entity: input_boolean.dryer_running
+                    name: Dryer
+                    icon: mdi:tumble-dryer
+                    battery: sensor.dryer_vibration_battery
+
+            - type: custom:button-card
+              template: frame_todo
+              entity: todo.family_tasks
+              variables:
+                title: Upcoming tasks

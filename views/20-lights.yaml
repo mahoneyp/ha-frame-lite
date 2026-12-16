@@ -1,0 +1,94 @@
+# EXAMPLE view: copy views/ to private/views/ and use your own entities.
+# Lights: tap toggles, drag sideways dims (dimmable lights), hold for details.
+- title: Lights
+  path: lights
+  icon: mdi:lightbulb-group-outline
+  theme: Frame
+  type: custom:grid-layout
+  layout:
+    grid-template-columns: 88px minmax(0, 1fr)
+    grid-template-rows: 100vh
+    grid-template-areas: '"rail main"'
+    margin: 0
+    padding: 0
+    card_margin: 0
+  cards:
+    - type: custom:button-card
+      template: frame_rail
+      view_layout:
+        grid-area: rail
+
+    - type: custom:layout-card
+      layout_type: custom:grid-layout
+      view_layout:
+        grid-area: main
+      layout:
+        grid-template-columns: repeat(3, minmax(0, 1fr))
+        # heading, 2 rows of lights, heading, 2 rows of switches
+        grid-template-rows: 44px 88px 88px 44px 88px 88px
+        grid-gap: 14px
+        padding: 24px
+        margin: 0
+        card_margin: 0
+      cards:
+        - type: custom:button-card
+          template: frame_heading
+          variables:
+            title: Lights
+            sub: Outside
+          view_layout:
+            grid-column: 1 / -1
+
+        - type: custom:button-card
+          template: frame_light_lite
+          entity: light.front_porch
+          variables:
+            name: Front porch
+            icon: mdi:coach-lamp
+        - type: custom:button-card
+          template: frame_light_lite
+          entity: light.back_porch
+          variables:
+            name: Back porch
+            icon: mdi:coach-lamp
+        - type: custom:button-card
+          template: frame_light_lite
+          entity: light.front_garage_left
+          variables:
+            name: Garage left
+            icon: mdi:wall-sconce-flat-outline
+        - type: custom:button-card
+          template: frame_light_lite
+          entity: light.front_garage_right
+          variables:
+            name: Garage right
+            icon: mdi:wall-sconce-flat-outline
+
+        - type: custom:button-card
+          template: frame_heading
+          variables:
+            title: Switches
+          view_layout:
+            grid-column: 1 / -1
+
+        - type: custom:button-card
+          template: frame_switch
+          entity: switch.house_lights
+          variables:
+            name: House lights
+            icon: mdi:home-lightbulb-outline
+        - type: custom:button-card
+          template: frame_switch
+          entity: switch.outdoor_plug_1
+          variables:
+            name: Outdoor plug 1
+        - type: custom:button-card
+          template: frame_switch
+          entity: switch.outdoor_plug_2
+          variables:
+            name: Outdoor plug 2
+        - type: custom:button-card
+          template: frame_switch
+          entity: switch.outdoor_plug_3
+          variables:
+            name: Outdoor plug 3

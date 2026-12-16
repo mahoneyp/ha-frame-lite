@@ -1,0 +1,55 @@
+# EXAMPLE view: copy views/ to private/views/ and use your own entities.
+# Cameras: still images that refresh every 10 s (much lighter than live video on the frame).
+# Tap a camera for the live view.
+- title: Cameras
+  path: cameras
+  icon: mdi:cctv
+  theme: Frame
+  type: custom:grid-layout
+  layout:
+    grid-template-columns: 88px minmax(0, 1fr)
+    grid-template-rows: 100vh
+    grid-template-areas: '"rail main"'
+    margin: 0
+    padding: 0
+    card_margin: 0
+  cards:
+    - type: custom:button-card
+      template: frame_rail
+      view_layout:
+        grid-area: rail
+
+    - type: custom:layout-card
+      layout_type: custom:grid-layout
+      view_layout:
+        grid-area: main
+      layout:
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+        grid-template-rows: 44px auto
+        grid-gap: 16px
+        padding: 24px
+        margin: 0
+        card_margin: 0
+      cards:
+        - type: custom:button-card
+          template: frame_heading
+          variables:
+            title: Cameras
+          view_layout:
+            grid-column: 1 / -1
+
+        - type: picture-entity
+          entity: camera.doorbell
+          name: Doorbell
+          camera_view: auto
+          show_state: false
+          tap_action:
+            action: more-info
+
+        - type: picture-entity
+          entity: camera.driveway
+          name: Driveway
+          camera_view: auto
+          show_state: false
+          tap_action:
+            action: more-info

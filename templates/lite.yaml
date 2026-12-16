@@ -1,0 +1,244 @@
+# Modules for the photo frame, in the style of ha-frame-starter. They use the helpers (fx) and the
+# stylesheet from /local/frame/frame.js, like the starter's own modules.
+#
+#   frame_trash       weekly pickup, recycling every other week; orange the day before, red from the
+#                     evening until someone taps Done
+#   frame_laundry     washer and dryer: running or idle, with low battery warnings
+#   frame_todo        open items of a to-do list; tap one to tick it off
+#   frame_light_lite  frame_light without the grain and glow animation (slow screens)
+#   frame_switch      on/off tile for a switch, in the same look as the light tiles
+#
+# Overrides of frame.css need a :host prefix: frame.css is an adopted stylesheet and comes later in the cascade.
+# Anything you can tap needs `pointer-events: auto`: button-card turns pointer events off for cards whose
+# tap/hold/double-tap actions are all `none` (the `frame` base), and `all: unset` inherits that.
+
+# Rules from the old frame: pickup on Wednesday, recycling when the ISO week of the pickup is even.
+#   Day before pickup:          orange, "Put out tonight", Done button
+#   From warn_hour that day:    red, and it stays red through pickup day until Done is tapped
+#   Done:                       "✓ Out" (tap Undo to take it back) until the pickup day is over
+# Done is stored in done_helper (input_datetime), so every screen and automation sees it.
+frame_trash:
+  template: frame
+  update_timer: 1min
+  variables:
+    pickup_day: 3  # 0 = Sunday ... 3 = Wednesday
+    recycling_even_weeks: true
+    warn_hour: 19
+    done_helper: input_datetime.trash_out
+    title: Trash pickup
+  extra_styles: |
+    :host .tr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+    :host .blk.tr--soon { background: #F28C28; color: #111111; }
+    :host .blk.tr--late { background: #D7261E; color: #FFFFFF; }
+    :host .tr--soon .label { color: #111111; opacity: .72; }
+    :host .tr--late .label { color: #FFFFFF; opacity: .9; }
+    :host .tr-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; margin: -6px 0;
+      padding: 9px 18px; border-radius: 999px; background: #111111; color: #FFFFFF; font: 800 16px/1 var(--sans);
+      cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    :host .tr--late .tr-btn { background: #FFFFFF; color: #D7261E; }
+    :host .tr-btn ha-icon { --mdc-icon-size: 20px; width: 20px; height: 20px; }
+    :host .tr-btn:active { opacity: .7; }
+    :host .tr-btn[disabled] { opacity: .5; }
+    :host .tr-undo { all: unset; pointer-events: auto; font: 700 13px/1 var(--sans); text-transform: uppercase; letter-spacing: .06em;
+      color: var(--mute); padding: 6px 0 6px 12px; cursor: pointer; }
+    :host .tr-out ha-icon { --mdc-icon-size: 22px; width: 22px; height: 22px; vertical-align: -3px; color: #00A36C; }
+  custom_fields:
+    body: |
+      [[[
+        const fx = variables.fx;
+        if (!fx) return '';
+        const now = new Date(), t0 = fx.day0(now);
+        const n = (variables.pickup_day - now.getDay() + 7) % 7;  // days until pickup, 0 = today
+        const d = fx.day0(t0, n);
+        // ISO week of the pickup day: the week that holds its Thursday
+        const th = fx.day0(d, 3 - (d.getDay() + 6) % 7);
+        const jan4 = new Date(th.getFullYear(), 0, 4);
+        const week = 1 + Math.round(((th - jan4) / 864e5 - 3 + (jan4.getDay() + 6) % 7) / 7);
+        const recycling = (week % 2 === 0) === !!variables.recycling_even_weeks;
+        const kinds = [{ label: 'Trash', color: '#5B5F66' }];
+        if (recycling) kinds.push({ label: 'Recycling', color: '#2D5BFF' });
+
+        // Done counts for this week's pickup when it was tapped after the last pickup day ended
+        const cycleStart = fx.day0(d, -6);
+        const h = states[variables.done_helper];
+        const doneAt = h && h.attributes.timestamp ? h.attributes.timestamp * 1000 : 0;
+        const done = doneAt >= cycleStart.getTime();
+        let stage = '';
+        if (n <= 1 && !done) stage = n === 1 && now.getHours() < variables.warn_hour ? 'soon' : 'late';
+
+        window.__frameTrash = window.__frameTrash || ((el, ev) => {
+          ev.stopPropagation();
+          if (el.disabled) return;
+          el.disabled = true;
+          window.__frameHass.callService('input_datetime', 'set_datetime',
+            { entity_id: el.dataset.helper, timestamp: Number(el.dataset.ts) || Math.floor(Date.now() / 1000) })
+            .catch(() => { el.disabled = false; });
+        });
+        const helperOk = !!h;
+        const btn = helperOk ? `<button class="tr-btn" data-helper="${variables.done_helper}" onpointerup="__frameTrash(this,event)"><ha-icon icon="mdi:check"></ha-icon>Done</button>` : '';
+        // Undo: move the timestamp to before this cycle
+        const undo = helperOk ? `<button class="tr-undo" data-helper="${variables.done_helper}" data-ts="${Math.floor(cycleStart.getTime() / 1000) - 86400}" onpointerup="__frameTrash(this,event)">Undo</button>` : '';
+
+        const bin = (k) => `<svg class="tonne" viewBox="0 0 24 30" aria-hidden="true"><rect x="9" y="0.5" width="6" height="2.5" rx="1.2" fill="${k.color}"/>
+          <rect x="1.5" y="2.5" width="21" height="5" rx="1.6" fill="${k.color}"/><rect x="1.5" y="2.5" width="21" height="5" rx="1.6" fill="#000" opacity=".22"/>
+          <path d="M3.5 7.5h17l-1.7 18.5H5.2z" fill="${k.color}"/><path d="M8.5 10.5v12M12 10.5v12M15.5 10.5v12" stroke="#FFF" stroke-opacity=".28" stroke-width="1.3" stroke-linecap="round"/>
+          <circle cx="7" cy="27" r="2.6" fill="#111"/><circle cx="17" cy="27" r="2.6" fill="#111"/></svg>`;
+        const day = n === 0 ? fx.t('today') : n === 1 ? fx.t('tomorrow') : `${fx.weekday(d)} · in ${n} days`;
+        const when = n <= 1 && done ? `<span class="tr-out"><ha-icon icon="mdi:check-circle"></ha-icon> Out</span>` : day;
+        const label = stage === 'soon' ? 'Put out tonight'
+          : stage === 'late' ? (n === 1 ? 'Put the trash out!' : 'Pickup today · not out yet')
+          : variables.title;
+        const action = stage ? btn : n <= 1 && done ? undo : '';
+        return `<div class="blk mu${stage ? ' tr--' + stage : ''}">
+          <div class="tr-head"><span class="label">${fx.esc(label)}</span>${action}</div>
+          <div class="bins"><div class="bin-grp mu-grp">
+            <div class="mu-pics">${kinds.map((k, j) => `<span class="mu-pic" style="--i:${j}">${bin(k)}</span>`).join('')}</div>
+            <div class="bin-items">${kinds.map((k) => `<div class="bin"><span>${k.label}</span></div>`).join('')}</div>
+            <span class="bin-when">${when}</span>
+          </div></div></div>`;
+      ]]]
+
+# items: [{entity, name, icon, battery}]; entity is on while the machine runs (input_boolean, binary_sensor ...)
+frame_laundry:
+  template: frame
+  update_timer: 1min
+  variables:
+    title: Laundry
+    battery_low: 20
+    items: []
+  custom_fields:
+    body: |
+      [[[
+        const fx = variables.fx;
+        if (!fx) return '';
+        const now = new Date();
+        let running = false;
+        const rows = variables.items.map((it) => {
+          const s = states[it.entity];
+          const on = !!s && s.state === 'on';
+          if (on) running = true;
+          let sub = fx.t('unavailable');
+          if (s) {
+            const since = new Date(s.last_changed);
+            sub = on ? `Running for ${fx.dur(now - since)}`
+              : `Idle since ${fx.dayDiff(since, now) === 0 ? '' : fx.weekday(since, 'short') + ' '}${fx.time(since)}`;
+          }
+          const b = it.battery && states[it.battery] ? parseFloat(states[it.battery].state) : NaN;
+          const low = !isNaN(b) && b < variables.battery_low;
+          return `<div class="blk-row"><span class="blk-ico${on ? ' is-on' : ''}${low ? ' is-warn' : ''}"><ha-icon icon="${low ? 'mdi:battery-alert-variant-outline' : it.icon}"></ha-icon></span>
+            <div class="blk-main"><b>${fx.esc(it.name)}</b><span>${fx.esc(sub)}${low ? ` · battery ${Math.round(b)} %` : ''}</span></div></div>`;
+        }).join('');
+        return `<div class="blk${running ? ' blk--run' : ''}"><div class="label">${fx.esc(variables.title)}</div>${rows}</div>`;
+      ]]]
+
+# entity: a todo.* list. Shows open items with their due date; reloads when the list changes.
+# Tap an item to tick it off: it is crossed out at once and completed after `delay` seconds,
+# so a second tap in that time takes it back.
+frame_todo:
+  template: frame
+  update_timer: 5min
+  variables:
+    title: To do
+    max: 7
+    delay: 3
+  extra_styles: |
+    :host .blk.td-blk { height: 100%; box-sizing: border-box; overflow: hidden; background: #FFC94D; }
+    :host .td-blk .label { color: #3B2A00; }
+    :host .td-head { display: flex; align-items: baseline; justify-content: space-between; }
+    :host .td-hint { font: 600 13px/1 var(--sans); color: #6B5410; }
+    :host .td-list { display: flex; flex-direction: column; min-height: 0; overflow: hidden; margin: 0 -8px; }
+    :host .td { all: unset; pointer-events: auto; box-sizing: border-box; display: flex; align-items: center; gap: 12px; min-height: 40px;
+      padding: 2px 8px; border-radius: 10px; font: 600 18px/1.2 var(--sans); color: #111111;
+      cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    :host .td:active { background: rgb(255 255 255 / .35); }
+    :host .td i { width: 22px; height: 22px; flex: none; border: 2.5px solid #111111; border-radius: 50%; box-sizing: border-box;
+      display: grid; place-items: center; }
+    :host .td i ha-icon { --mdc-icon-size: 16px; width: 16px; height: 16px; color: #FFC94D; display: none; }
+    :host .td span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    :host .td small { font-family: var(--serif); font-size: 20px; font-weight: 400; color: #5C4A12; white-space: nowrap; }
+    :host .td small.is-late { color: #B3140D; font-family: var(--sans); font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+    :host .td.is-done span { text-decoration: line-through; opacity: .55; }
+    :host .td.is-done small { opacity: .45; }
+    :host .td.is-done i { background: #111111; }
+    :host .td.is-done i ha-icon { display: block; }
+    :host .td-more { font-size: 15px; color: #5C4A12; padding: 4px 0 0 34px; }
+    :host .td-blk .free { color: #5C4A12; }
+  custom_fields:
+    body: |
+      [[[
+        const fx = variables.fx;
+        if (!fx || !entity) return '';
+        const id = entity.entity_id;
+        // the key changes with the list's state, so adding or ticking off an item reloads it;
+        // the last list stays on screen while the new one loads
+        const res = fx.cached('__frameTodo', `${id}@${entity.last_updated}`, 5,
+          () => hass.callWS({ type: 'todo/item/list', entity_id: id }));
+        const last = window.__frameTodoLast || (window.__frameTodoLast = {});
+        if (res) last[id] = res;
+        const list = res || last[id];
+        const pending = window.__frameTodoPending || (window.__frameTodoPending = {});
+        window.__frameTodoTap = window.__frameTodoTap || ((el, ev) => {
+          ev.stopPropagation();
+          const key = `${el.dataset.entity}|${el.dataset.uid}`;
+          if (pending[key]) {  // second tap: take it back
+            clearTimeout(pending[key]);
+            delete pending[key];
+            el.classList.remove('is-done');
+            return;
+          }
+          el.classList.add('is-done');
+          pending[key] = setTimeout(() => {
+            window.__frameHass.callService('todo', 'update_item', { item: el.dataset.uid, status: 'completed' }, { entity_id: el.dataset.entity })
+              .catch(() => el.classList.remove('is-done'))
+              .finally(() => { delete pending[key]; });
+          }, Number(el.dataset.delay) * 1000);
+        });
+        const now = new Date();
+        const open = ((list && list.items) || []).filter((i) => i.status === 'needs_action');
+        const rows = open.slice(0, variables.max).map((i) => {
+          let due = '';
+          if (i.due) {
+            const d = /^\d{4}-\d\d-\d\d$/.test(i.due) ? new Date(`${i.due}T00:00:00`) : new Date(i.due);
+            const late = fx.dayDiff(d, now) < 0;
+            due = `<small${late ? ' class="is-late"' : ''}>${late ? 'Overdue' : fx.dayLabel(d, now)}</small>`;
+          }
+          const isDone = !!pending[`${id}|${i.uid}`];
+          return `<button class="td${isDone ? ' is-done' : ''}" data-entity="${id}" data-uid="${fx.esc(i.uid)}" data-delay="${variables.delay}" onpointerup="__frameTodoTap(this,event)">
+            <i><ha-icon icon="mdi:check-bold"></ha-icon></i><span>${fx.esc(i.summary)}</span>${due}</button>`;
+        }).join('');
+        const more = open.length > variables.max ? `<div class="td-more">+ ${open.length - variables.max} more</div>` : '';
+        const body = !list ? '' : open.length ? rows + more : `<div class="free"><i>All done</i></div>`;
+        return `<div class="blk td-blk"><div class="td-head"><span class="label">${fx.esc(variables.title)}</span>
+          ${open.length ? '<span class="td-hint">Tap to tick off</span>' : ''}</div><div class="td-list">${body}</div></div>`;
+      ]]]
+
+frame_light_lite:
+  template: frame_light
+  extra_styles: |
+    :host .lt.is-on::before { display: none; }
+    :host .lt, :host .lt-fill { transition: none !important; }
+
+frame_switch:
+  template: frame
+  variables:
+    name: Switch
+    icon: mdi:power-socket-us
+  tap_action:
+    action: toggle
+    haptic: light
+  hold_action:
+    action: more-info
+  extra_styles: |
+    :host .lt.is-on::before { display: none; }
+    :host .lt, :host .lt-fill { transition: none !important; }
+  custom_fields:
+    body: |
+      [[[
+        const fx = variables.fx;
+        if (!fx || !entity) return '';
+        const on = entity.state === 'on', na = !fx.ok(entity.entity_id);
+        const sub = na ? fx.t('unavailable') : on ? fx.t('on') : fx.t('off');
+        return `<div class="lt is-edge${on ? ' is-on' : ''}${na ? ' is-na' : ''}" style="--pct:100%">
+          <i class="lt-fill"></i><span class="lt-ico"><ha-icon icon="${variables.icon}"></ha-icon></span>
+          <b>${fx.esc(variables.name)}</b><span class="lt-sub">${sub}</span></div>`;
+      ]]]

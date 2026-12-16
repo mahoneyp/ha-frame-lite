@@ -1,0 +1,8 @@
+# Your own setup: Home Assistant address, people, calendars, entities
+private/
+# Build output (contains your setup)
+frame-lite.json
+__pycache__/
+# Never commit tokens
+*.token
+.ha-token
