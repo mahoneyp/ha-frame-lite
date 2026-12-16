@@ -8,6 +8,10 @@ A Home Assistant wall dashboard for a cheap digital photo frame, in the paper-an
   calendar event with a countdown, and the week
 - **Calendar:** month view (day, 3 days and week too), in each person's colour. Tap to add an event, hold
   and drag to move one; holidays and birthdays are read-only
+- **Doorbell pop-up:** when a person is seen at the door (or any sensor you pick), the camera's live view
+  covers the screen for 30 seconds on whatever page is open; tap to close. Set in `frame_doorbell` (household.yaml)
+- **Vacuums:** a page with one card per robot: status, battery, last clean, map, maintenance due, and
+  Start/Pause, Dock and Find buttons
 - **Trash:** weekly pickup with recycling every other week. Orange the day before, red from 7 PM until
   someone taps **Done**
 - **Laundry:** washer and dryer, running or idle, with low battery warnings
@@ -51,7 +55,7 @@ templates/core.yaml        the starter's modules, unchanged; small fixes are PAT
 templates/calendar.yaml    the starter's calendar page (optional/calendar), unchanged; needs its calendar.js
 templates/lite.yaml        this dashboard's modules: frame_trash, frame_laundry, frame_todo, frame_switch, ...
 templates/household.yaml   example household (people, calendars, weather)
-views/                     example pages: Home, Calendar, Lights, Cameras
+views/                     example pages: Home, Calendar, Lights, Vacuums, Cameras
 www/frame/frame.js         the starter runtime, fixed for Chrome 88
 build.py                   merges it all into one dashboard config and deploys it
 bump_resource.py           changes ?v= of the frame.js resource

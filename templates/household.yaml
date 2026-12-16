@@ -97,3 +97,17 @@ frame:
         - text-overflow: clip
         - text-align: left
         - justify-self: stretch
+
+# The doorbell pop-up, shown by the rail (frame_rail_lite) on every page. `trigger` turning on opens
+# `camera`'s live view for `seconds`. Without a doorbell-press entity, a person sensor works well (Frigate:
+# binary_sensor.<camera>_person_occupancy). Delete `doorbell` and `triggers_update` to turn it off.
+frame_doorbell:
+  triggers_update:
+    - binary_sensor.doorbell_person_occupancy
+  variables:
+    doorbell:
+      trigger: binary_sensor.doorbell_person_occupancy
+      camera: camera.doorbell
+      name: Front door
+      seconds: 30
+      quiet: 120

@@ -8,6 +8,8 @@
 #   frame_light_lite  frame_light without the grain and glow animation (slow screens)
 #   frame_switch      on/off tile for a switch, in the same look as the light tiles
 #   frame_rail_lite   frame_rail with the small clock always at the bottom
+#                     and the doorbell pop-up (settings in frame_doorbell, household.yaml)
+#   frame_vacuum      a robot vacuum: status, battery, last clean, map, Start/Pause, Dock, Locate
 #
 # Overrides of frame.css need a :host prefix: frame.css is an adopted stylesheet and comes later in the cascade.
 # Anything you can tap needs `pointer-events: auto`: button-card turns pointer events off for cards whose
@@ -249,7 +251,7 @@ frame_switch:
 # Chrome 88 frame), the spacer collapses and the clock sits right under the buttons.
 # extra_styles replaces frame_rail's own, so its phone layout (top bar under 768 px) is repeated here.
 frame_rail_lite:
-  template: frame_rail
+  template: [frame_rail, frame_doorbell]
   extra_styles: |
     :host .rail { height: 100vh; box-sizing: border-box; }
     :host .rail-clock { margin-top: auto; }
@@ -263,3 +265,174 @@ frame_rail_lite:
       :host .rail { height: 100%; }
       :host .rail-clock { margin-top: 0; }
     }
+  # The doorbell pop-up. The rail is on every page, so it watches `doorbell.trigger` (frame_doorbell's
+  # triggers_update makes it redraw when that changes). When the sensor turns on, the camera's live view
+  # covers the screen for `seconds`; tap to close. After it closes it stays quiet for `quiet` seconds, so a
+  # person sensor that flickers doesn't bring it back again and again.
+  # In the browser console, __frameDoorShow() opens it for a test.
+  styles:
+    custom_fields:
+      door:
+        - display: none
+  custom_fields:
+    door: |
+      [[[
+        const d = variables.doorbell;
+        if (!d || !d.trigger || !d.camera) return '';
+        const W = window.__frameDoor || (window.__frameDoor = { seen: null, quiet: 0, el: null, timer: 0 });
+        W.show = W.show || (() => {
+          const h = window.__frameHass, cam = h && h.states[W.cfg.camera];
+          if (!cam) return;
+          if (window.fully) { try { fully.turnScreenOn(); if (fully.stopScreensaver) fully.stopScreensaver(); } catch (e) { /* not available */ } }
+          if (!document.getElementById('frame-door-css')) {
+            const st = document.createElement('style'); st.id = 'frame-door-css';
+            st.textContent = `.frame-door { position: fixed; inset: 0; z-index: 2147483000; background: #111; display: flex; flex-direction: column;
+                font-family: Archivo, system-ui, sans-serif; color: #fff; -webkit-tap-highlight-color: transparent; }
+              .frame-door-bar { display: flex; align-items: center; gap: 14px; padding: 14px 22px; }
+              .frame-door-dot { width: 14px; height: 14px; border-radius: 50%; background: #D7261E; animation: frame-door-blink 1.2s steps(2) infinite; }
+              @keyframes frame-door-blink { 50% { opacity: .25; } }
+              .frame-door-title { font-size: 26px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+              .frame-door-sub { font-size: 20px; opacity: .7; }
+              .frame-door-close { margin-left: auto; padding: 12px 26px; border-radius: 999px; background: #fff; color: #111; font-size: 18px; font-weight: 800; }
+              .frame-door img { flex: 1; min-height: 0; width: 100%; object-fit: contain; background: #000; }`;
+            document.head.appendChild(st);
+          }
+          if (!W.el) {
+            const el = document.createElement('div'); el.className = 'frame-door';
+            const when = new Date().toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+            el.innerHTML = `<div class="frame-door-bar"><span class="frame-door-dot"></span><span class="frame-door-title"></span>
+              <span class="frame-door-sub">Someone's at the door · ${when}</span><span class="frame-door-close">Close</span></div><img alt="">`;
+            el.querySelector('.frame-door-title').textContent = W.cfg.name || 'Front door';
+            el.querySelector('img').src = `/api/camera_proxy_stream/${W.cfg.camera}?token=${cam.attributes.access_token}`;
+            el.addEventListener('pointerup', (ev) => { ev.stopPropagation(); ev.preventDefault(); W.hide(); });
+            document.body.appendChild(el); W.el = el;
+          }
+          clearTimeout(W.timer);
+          W.timer = setTimeout(() => W.hide(), (W.cfg.seconds || 30) * 1000);
+        });
+        W.hide = W.hide || (() => {
+          clearTimeout(W.timer);
+          if (!W.el) return;
+          const img = W.el.querySelector('img'); img.removeAttribute('src');  // ends the stream
+          W.el.remove(); W.el = null;
+          W.quiet = Date.now() + (W.cfg.quiet || 120) * 1000;
+        });
+        W.cfg = d;
+        window.__frameDoorShow = W.show;
+        const s = states[d.trigger];
+        if (!s) return '';
+        const first = W.seen === null, changed = s.last_changed !== W.seen;
+        W.seen = s.last_changed;
+        if (!changed || s.state !== 'on' || Date.now() < W.quiet) return '';
+        // on page load only show it for a visitor who just arrived
+        if (first && Date.now() - Date.parse(s.last_changed) > 15000) return '';
+        W.show();
+        return '';
+      ]]]
+
+# A Roborock (or any vacuum.*) as a full-height card. entity: the vacuum. The integration's sensors are
+# found by name, sensor.<prefix>_battery, _status, _vacuum_error, _cleaning_time ... (prefix: the vacuum's
+# name, e.g. upstairs); `map` is an image.* entity with the last map. Missing sensors are left out.
+frame_vacuum:
+  template: frame
+  update_timer: 1min
+  variables:
+    name: ''
+    prefix: ''
+    map: ''
+  styles:
+    card:
+      - height: 100%
+    custom_fields:
+      body:
+        - height: 100%
+  extra_styles: |
+    :host .vc { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; }
+    :host .vc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    :host .vc-name { font: 400 52px/1 var(--serif, 'Instrument Serif', serif); }
+    :host .vc-pill { padding: 8px 16px; border-radius: 999px; background: #E6E0D4; font: 800 15px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; }
+    :host .vc-pill.is-run { background: #2D5BFF; color: #FFFFFF; }
+    :host .vc-pill.is-bad { background: #D7261E; color: #FFFFFF; }
+    :host .vc-top { display: flex; align-items: baseline; gap: 18px; }
+    :host .vc-bat { font: 800 64px/1 var(--sans); letter-spacing: -.02em; white-space: nowrap; }
+    :host .vc-bat small { font-size: 26px; margin-left: 2px; }
+    :host .vc-say { font: 500 19px/1.3 var(--sans); color: var(--mute, #6B6B6B); }
+    :host .vc-say b { color: var(--ink, #111111); }
+    :host .vc-err { padding: 10px 14px; border-radius: 12px; background: #D7261E; color: #FFFFFF; font: 700 17px/1.2 var(--sans); }
+    :host .vc-map { flex: 1 1 auto; min-height: 0; border-radius: 14px; background: #ECE6DA; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    :host .vc-map img { width: 100%; height: 100%; object-fit: contain; }
+    :host .vc-map span { color: var(--mute, #6B6B6B); font: 600 16px var(--sans); }
+    :host .vc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    :host .vc-chip { padding: 6px 12px; border-radius: 999px; background: #ECE6DA; font: 700 14px/1 var(--sans); }
+    :host .vc-chip.is-due { background: #F28C28; }
+    :host .vc-btns { display: flex; gap: 10px; }
+    :host .vc-btn { all: unset; pointer-events: auto; box-sizing: border-box; flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      height: 58px; border-radius: 999px; background: #E6E0D4; color: #111111; font: 800 18px/1 var(--sans); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    :host .vc-btn.is-main { background: #111111; color: #FFFFFF; flex: 1.4; }
+    :host .vc-btn ha-icon { --mdc-icon-size: 22px; width: 22px; height: 22px; }
+    :host .vc-btn:active { opacity: .7; }
+    :host .vc-btn[disabled] { opacity: .45; }
+  custom_fields:
+    body: |
+      [[[
+        const fx = variables.fx;
+        if (!fx || !entity) return '';
+        const id = entity.entity_id, pre = variables.prefix || id.split('.')[1];
+        const S = (k) => states[`sensor.${pre}_${k}`];
+        const num = (k) => { const s = S(k); const v = s ? parseFloat(s.state) : NaN; return isNaN(v) ? null : v; };
+        const human = (v) => String(v || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+        const now = new Date();
+        const state = entity.state;  // cleaning, docked, returning, paused, idle, error
+        const status = S('status') && !['unknown', 'unavailable'].includes(S('status').state) ? S('status').state : state;
+        const err = S('vacuum_error') && !['none', 'unknown', 'unavailable', ''].includes(S('vacuum_error').state) ? S('vacuum_error').state : '';
+        const running = ['cleaning', 'returning'].includes(state);
+        const pill = `<span class="vc-pill${err || state === 'error' ? ' is-bad' : running ? ' is-run' : ''}">${fx.esc(human(status))}</span>`;
+
+        const bat = num('battery') != null ? num('battery') : entity.attributes.battery_level;
+        const imperial = (hass.config.unit_system || {}).length === 'mi';
+        const area = (m2) => m2 == null ? '' : imperial ? `${Math.round(m2 * 10.7639)} ft²` : `${Math.round(m2)} m²`;
+        const mins = num('cleaning_time'), m2 = num('cleaning_area'), prog = num('cleaning_progress');
+        let say = '';
+        if (running) {
+          const room = S('current_room') && !['unknown', 'unavailable'].includes(S('current_room').state) ? S('current_room').state : '';
+          say = `<b>${state === 'returning' ? 'Heading home' : 'Cleaning'}${room ? ' · ' + fx.esc(room) : ''}</b><br>${[mins != null ? Math.round(mins) + ' min' : '', area(m2), prog ? Math.round(prog) + ' %' : ''].filter(Boolean).join(' · ')}`;
+        } else if (S('last_clean_end') && !isNaN(Date.parse(S('last_clean_end').state))) {
+          const end = new Date(S('last_clean_end').state), dd = fx.dayDiff(end, now);
+          const when = dd === 0 ? 'Today' : dd === -1 ? 'Yesterday' : dd > -7 ? fx.weekday(end) : end.toLocaleDateString(fx.lang, { month: 'short', day: 'numeric' });
+          say = `Last cleaned<br><b>${when} ${fx.time(end)}</b> · ${[mins != null ? Math.round(mins) + ' min' : '', area(m2)].filter(Boolean).join(' · ')}`;
+        }
+
+        // maintenance: hours left; due at 0
+        const parts = [['filter_time_left', 'Filter'], ['main_brush_time_left', 'Main brush'], ['side_brush_time_left', 'Side brush'], ['sensor_time_left', 'Sensors']];
+        const chips = parts.map(([k, label]) => {
+          const h = num(k); if (h == null) return '';
+          const due = h <= 0;
+          const left = due ? (k === 'sensor_time_left' ? 'clean now' : 'replace now') : h >= 48 ? `${Math.round(h / 24)} d` : `${Math.round(h)} h`;
+          return `<span class="vc-chip${due ? ' is-due' : ''}">${label} · ${left}</span>`;
+        }).join('');
+
+        const m = variables.map && states[variables.map];
+        const pic = m && m.attributes.entity_picture;
+        const map = `<div class="vc-map">${pic ? `<img src="${pic}" alt="">` : '<span>No map yet</span>'}</div>`;
+
+        window.__frameVac = window.__frameVac || ((el, ev) => {
+          ev.stopPropagation();
+          if (el.disabled) return;
+          el.disabled = true;
+          setTimeout(() => { el.disabled = false; }, 4000);
+          window.__frameHass.callService('vacuum', el.dataset.svc, { entity_id: el.dataset.id }).catch(() => { el.disabled = false; });
+        });
+        const btn = (svc, icon, label, main, off) => `<button class="vc-btn${main ? ' is-main' : ''}" data-id="${id}" data-svc="${svc}"${off ? ' disabled' : ''} onpointerup="__frameVac(this,event)"><ha-icon icon="${icon}"></ha-icon>${label}</button>`;
+        const unavailable = ['unavailable', 'unknown'].includes(state);
+        const btns = state === 'cleaning'
+          ? btn('pause', 'mdi:pause', 'Pause', true, false) + btn('return_to_base', 'mdi:home-import-outline', 'Dock', false, false)
+          : btn('start', 'mdi:play', state === 'paused' ? 'Resume' : 'Start', true, unavailable) + btn('return_to_base', 'mdi:home-import-outline', 'Dock', false, unavailable || state === 'docked');
+        return `<div class="blk vc">
+          <div class="vc-head"><span class="vc-name">${fx.esc(variables.name || entity.attributes.friendly_name || pre)}</span>${pill}</div>
+          <div class="vc-top">${bat != null ? `<span class="vc-bat">${Math.round(bat)}<small>%</small></span>` : ''}<span class="vc-say">${say}</span></div>
+          ${err ? `<div class="vc-err">${fx.esc(human(err))}</div>` : ''}
+          ${map}
+          ${chips ? `<div class="vc-chips">${chips}</div>` : ''}
+          <div class="vc-btns">${btns}${btn('locate', 'mdi:map-marker-radius-outline', 'Find', false, unavailable)}</div>
+        </div>`;
+      ]]]

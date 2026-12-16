@@ -1,0 +1,45 @@
+# EXAMPLE view: copy views/ to private/views/ and use your own entities.
+# Vacuums: one card per robot, side by side.
+- title: Vacuums
+  path: vacuums
+  icon: mdi:robot-vacuum
+  theme: Frame
+  type: custom:grid-layout
+  layout:
+    grid-template-columns: 88px minmax(0, 1fr)
+    grid-template-rows: 100vh
+    grid-template-areas: '"rail main"'
+    margin: 0
+    padding: 0
+    card_margin: 0
+  cards:
+    - type: custom:button-card
+      template: frame_rail_lite
+      view_layout:
+        grid-area: rail
+
+    - type: custom:layout-card
+      layout_type: custom:grid-layout
+      view_layout:
+        grid-area: main
+      layout:
+        grid-template-columns: repeat(2, minmax(0, 1fr))
+        grid-template-rows: minmax(0, 1fr)
+        grid-gap: 18px
+        height: calc(100vh - 36px)
+        padding: 18px
+        margin: 0
+        card_margin: 0
+      cards:
+        - type: custom:button-card
+          template: frame_vacuum
+          entity: vacuum.upstairs
+          variables:
+            name: Upstairs
+            map: image.upstairs_map
+        - type: custom:button-card
+          template: frame_vacuum
+          entity: vacuum.downstairs
+          variables:
+            name: Downstairs
+            map: image.downstairs_map
