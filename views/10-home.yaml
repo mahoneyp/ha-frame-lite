@@ -25,12 +25,11 @@
         grid-area: main
       layout:
         grid-template-columns: repeat(24, minmax(0, 1fr))
-        grid-template-rows: 172px 196px minmax(0, 1fr) min-content
+        grid-template-rows: 172px 196px minmax(0, 1fr)
         grid-template-areas: |
           "clock clock clock clock clock clock clock clock clock wx wx wx wx wx wx wx wx wx wx who who who who who"
           "next next next next next next next next next next next next next next side side side side side side side side side side"
           "week week week week week week week week week week week week week week side side side side side side side side side side"
-          "mail mail mail mail mail mail mail mail mail mail mail mail mail mail side side side side side side side side side side"
         grid-gap: 14px
         height: calc(100vh - 36px)
         padding: 18px
@@ -91,24 +90,18 @@
           variables:
             max: 9
 
-        # delivered: an input_datetime your mail automation sets when the mail comes
-        - type: custom:button-card
-          template: frame_mail
-          view_layout:
-            grid-area: mail
-          triggers_update:
-            - input_datetime.mail_delivered
-            - input_datetime.mail_collected
-          variables:
-            delivered: input_datetime.mail_delivered
 
         - type: custom:layout-card
           layout_type: custom:grid-layout
           view_layout:
             grid-area: side
           layout:
-            grid-template-columns: 1fr
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)
             grid-template-rows: min-content min-content minmax(0, 1fr)
+            grid-template-areas: |
+              "trash trash"
+              "laundry mail"
+              "tasks tasks"
             grid-gap: 12px
             height: 100%
             margin: 0
@@ -117,11 +110,17 @@
           cards:
             - type: custom:button-card
               template: frame_trash
+              view_layout:
+                grid-area: trash
               triggers_update:
                 - input_datetime.trash_out
 
             - type: custom:button-card
               template: frame_laundry
+              view_layout:
+                grid-area: laundry
+              extra_styles: |
+                :host .blk-main > span:not(.label):not(.blk-big) { white-space: normal; line-height: 1.25; }
               triggers_update:
                 - input_boolean.washer_running
                 - input_boolean.dryer_running
@@ -138,8 +137,27 @@
                     icon: mdi:tumble-dryer
                     battery: sensor.dryer_vibration_battery
 
+            # delivered: an input_datetime your mail automation sets when the mail comes
+            - type: custom:button-card
+              template: frame_mail
+              view_layout:
+                grid-area: mail
+              styles:
+                card:
+                  - height: 100%
+              extra_styles: |
+                :host .blk-main > span:not(.label):not(.blk-big) { white-space: normal; line-height: 1.25; }
+                :host .blk { height: 100%; box-sizing: border-box; }
+              triggers_update:
+                - input_datetime.mail_delivered
+                - input_datetime.mail_collected
+              variables:
+                delivered: input_datetime.mail_delivered
+
             - type: custom:button-card
               template: frame_todo
+              view_layout:
+                grid-area: tasks
               entity: todo.family_tasks
               variables:
                 title: Upcoming tasks

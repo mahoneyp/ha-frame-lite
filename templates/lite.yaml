@@ -125,7 +125,7 @@ frame_laundry:
           if (s) {
             const since = new Date(s.last_changed);
             sub = on ? `Running for ${fx.dur(now - since)}`
-              : `Idle since ${fx.dayDiff(since, now) === 0 ? '' : fx.weekday(since, 'short') + ' '}${fx.time(since)}`;
+              : `Idle since ${fx.dayDiff(since, now) === 0 ? '' : fx.weekday(since, 'short') + '\u00a0'}${fx.time(since).replace(/ /g, '\u00a0')}`;
           }
           const b = it.battery && states[it.battery] ? parseFloat(states[it.battery].state) : NaN;
           const low = !isNaN(b) && b < variables.battery_low;
@@ -170,6 +170,7 @@ frame_mail:
         const now = new Date(), t0 = fx.day0(now);
         const ts = (id) => { const h = states[id]; return h && h.attributes.timestamp ? h.attributes.timestamp * 1000 : 0; };
         const came = ts(variables.delivered), doneAt = ts(variables.done_helper);
+        const tm = (d) => fx.time(new Date(d)).replace(/ /g, '\u00a0');  // keep "1:44 PM" on one line
         const today = came >= t0.getTime();
         const done = today && doneAt >= came;
         const fresh = today && !done;
@@ -185,15 +186,15 @@ frame_mail:
         let action = '', main = '', sub = '';
         if (fresh) {
           main = "Mail's here";
-          sub = `Came at ${fx.time(new Date(came))}`;
+          sub = `Came at ${tm(came)}`;
           if (helperOk) action = `<button class="ml-btn" data-helper="${variables.done_helper}" onpointerup="__frameMail(this,event)"><ha-icon icon="mdi:check"></ha-icon>Got it</button>`;
         } else if (done) {
           main = `<span class="ml-ok">✓</span> Brought in`;
-          sub = `Came at ${fx.time(new Date(came))}`;
+          sub = `Came at ${tm(came)}`;
           if (helperOk) action = `<button class="ml-undo" data-helper="${variables.done_helper}" data-ts="${Math.floor(came / 1000) - 60}" onpointerup="__frameMail(this,event)">Undo</button>`;
         } else {
           main = now.getDay() === 0 ? 'No delivery today' : 'Not here yet';
-          sub = came ? `Last came ${fx.dayDiff(new Date(came), now) === -1 ? 'yesterday' : fx.weekday(new Date(came))} ${fx.time(new Date(came))}` : '';
+          sub = came ? `Last came ${fx.dayDiff(new Date(came), now) === -1 ? 'yesterday' : fx.weekday(new Date(came))} ${tm(came)}` : '';
         }
         return `<div class="blk${fresh ? ' ml--new' : ''}" style="--ml-color: ${variables.color}">
           <div class="ml-head"><span class="label">${fx.esc(variables.title)}</span>${action}</div>
