@@ -144,7 +144,9 @@ if (!window.__frameFlightLayer) {
   const host = document.createElement("div");
   host.id = "frame-flights";
   const root = host.attachShadow({ mode: "open" });
-  root.innerHTML = `<style>${CSS}</style>`;
+  // ha-frame-lite: `brightness` (e.g. 0.4) darkens the planes so they stand out on a light screen
+  const TONE = Number(CFG.brightness) > 0 ? `.fl-body > img { filter: brightness(${Number(CFG.brightness)}); }` : "";
+  root.innerHTML = `<style>${CSS}${TONE}</style>`;
   document.body.appendChild(host);
   window.__frameFlightLayer = host;
 

@@ -13,7 +13,7 @@ A Home Assistant wall dashboard for a cheap digital photo frame, in the paper-an
 - **Vacuums:** a page with one card per robot: status, battery, last clean, map, maintenance due, and
   Start/Pause, Dock and Find buttons
 - **Planes overhead:** the starter's flights module, with the 3D clouds behind the flight card turned off
-  (`clouds: false`). Needs the Flightradar24 integration and `www/frame/flights.js` + `www/frame/flights/`
+  (`clouds: false`) and darker planes (`brightness: 0.4`). Needs the Flightradar24 integration and `www/frame/flights.js` + `www/frame/flights/`
   copied next to frame.js
 - **Trash:** weekly pickup with recycling every other week. Orange the day before, red from 7 PM until
   someone taps **Done**
