@@ -46,6 +46,24 @@ PATCHES = [
      "const tm = (d) => `<span class=\"hc-t\">${fx.time(d).replace(/\\s?([AP]M)$/i, '<em>$1</em>')}</span>`;\n        const big = running"),
     ("frame_next", "`${fx.time(next.to)}<small>", "`${tm(next.to)}<small>"),
     ("frame_next", ": `${fx.time(next.from)}<small>", ": `${tm(next.from)}<small>"),
+    # frame_next: with no timed event in the next 7 days, show the next all-day event instead of
+    # "Nothing planned" (one from a later day first; today's are already listed at the foot)
+    ("frame_next", "if (!next) {", r"""const ad = !next && (all.find((e) => e.all_day && e.to > now && fx.dayDiff(e.from, now) >= 1)
+          || all.find((e) => e.all_day && e.to > now));
+        if (ad) {
+          const ap = fx.person(ad.who), n = Math.max(0, fx.dayDiff(ad.from, now));
+          const when = ad.from.toLocaleDateString(fx.lang, { weekday: 'long', month: 'long', day: 'numeric' });
+          const big = n === 0 ? `<span style="font-size: .5em">${fx.t('today')}</span>` : `${n}<small>${n === 1 ? fx.t('tomorrow') : 'days'}</small>`;
+          return `<div class="hero" style="${fx.pstyle(ap)}">
+            <div class="hero-main">
+              <div class="label">${fx.t('up_next')} · ${fx.esc(ap.name)}</div>
+              <div class="hero-title">${fx.esc(ad.title)}</div>
+              <div class="hero-meta">All day · ${fx.esc(when)}</div>
+            </div>
+            <div class="hero-count num">${big}</div>
+          </div>`;
+        }
+        if (!next) {"""),
 ]
 
 
