@@ -124,7 +124,7 @@ frame_laundry:
           let sub = fx.t('unavailable');
           if (s) {
             const since = new Date(s.last_changed);
-            sub = on ? `Running for ${fx.dur(now - since)}`
+            sub = on ? `Running for ${fx.dur(now - since).replace(/ /g, '\u00a0')}`
               : `Idle since ${fx.dayDiff(since, now) === 0 ? '' : fx.weekday(since, 'short') + '\u00a0'}${fx.time(since).replace(/ /g, '\u00a0')}`;
           }
           const b = it.battery && states[it.battery] ? parseFloat(states[it.battery].state) : NaN;
