@@ -14,6 +14,13 @@ frame:
   double_tap_action:
     action: none
   variables:
+    # Night dimming (frame_rail_lite): a black layer over every page between these times; a tap wakes it
+    # for `wake` seconds. level: 0 = no dimming, 1 = black.
+    dim:
+      from: "23:00"
+      to: "06:00"
+      level: 0.7
+      wake: 60
     # Planes overhead (www/frame/flights.js): needs the Flightradar24 integration. radius_km as set there
     # (in metres); clouds: false skips the 3D clouds behind the flight card, which slow screens can't keep up with;
     # brightness below 1 darkens the planes.

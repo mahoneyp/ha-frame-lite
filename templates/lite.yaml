@@ -10,6 +10,7 @@
 #   frame_switch      on/off tile for a switch, in the same look as the light tiles
 #   frame_rail_lite   frame_rail with the small clock always at the bottom
 #                     and the doorbell pop-up (settings in frame_doorbell, household.yaml)
+#                     and night dimming (`dim:` in household.yaml)
 #   frame_vacuum      a robot vacuum: status, battery, last clean, map, Start/Pause, Dock, Locate
 #
 # Overrides of frame.css need a :host prefix: frame.css is an adopted stylesheet and comes later in the cascade.
@@ -343,6 +344,8 @@ frame_rail_lite:
     custom_fields:
       door:
         - display: none
+      dim:
+        - display: none
   custom_fields:
     door: |
       [[[
@@ -355,7 +358,7 @@ frame_rail_lite:
           if (window.fully) { try { fully.turnScreenOn(); if (fully.stopScreensaver) fully.stopScreensaver(); } catch (e) { /* not available */ } }
           if (!document.getElementById('frame-door-css')) {
             const st = document.createElement('style'); st.id = 'frame-door-css';
-            st.textContent = `.frame-door { position: fixed; inset: 0; z-index: 2147483000; background: #111; display: flex; flex-direction: column;
+            st.textContent = `.frame-door { position: fixed; inset: 0; z-index: 2147483200; background: #111; display: flex; flex-direction: column;
                 font-family: Archivo, system-ui, sans-serif; color: #fff; -webkit-tap-highlight-color: transparent; }
               .frame-door-bar { display: flex; align-items: center; gap: 14px; padding: 14px 22px; }
               .frame-door-dot { width: 14px; height: 14px; border-radius: 50%; background: #D7261E; animation: frame-door-blink 1.2s steps(2) infinite; }
@@ -404,6 +407,43 @@ frame_rail_lite:
         const moved = [].concat(d.trigger || []).filter(fresh).length > 0;
         if (rang) W.show(true);
         else if (moved && Date.now() >= W.quiet) W.show(false);
+        return '';
+      ]]]
+    # Night dimming: from `dim.from` to `dim.to` (HH:MM, may cross midnight) a black layer at `dim.level`
+    # covers every page, planes included; the doorbell pop-up stays on top. A tap on the dimmed screen only
+    # wakes it, for `dim.wake` seconds. It checks the clock itself every 15 seconds.
+    dim: |
+      [[[
+        const D = window.__frameDim || (window.__frameDim = { cfg: null, el: null, wakeUntil: 0, timer: 0 });
+        D.cfg = variables.dim || null;
+        if (!D.timer) {
+          const mins = (v) => { const p = String(v).split(':'); return Number(p[0]) * 60 + (Number(p[1]) || 0); };
+          D.active = () => {
+            const k = D.cfg;
+            if (!k || !k.from || !k.to) return false;
+            const n = new Date(), t = n.getHours() * 60 + n.getMinutes(), a = mins(k.from), b = mins(k.to);
+            return a <= b ? t >= a && t < b : t >= a || t < b;
+          };
+          D.check = () => {
+            const on = D.active() && Date.now() >= D.wakeUntil;
+            if (!D.el) {
+              if (!on) return;
+              const el = document.createElement('div');
+              el.style.cssText = 'position: fixed; inset: 0; z-index: 2147483100; background: #000; opacity: 0; pointer-events: none; transition: opacity 2s;';
+              el.addEventListener('pointerup', (ev) => {
+                ev.stopPropagation(); ev.preventDefault();
+                D.wakeUntil = Date.now() + (Number((D.cfg || {}).wake) || 60) * 1000;
+                D.check();
+              });
+              document.body.appendChild(el); D.el = el;
+              el.getBoundingClientRect();  // so the first fade runs
+            }
+            D.el.style.opacity = on ? String(Number((D.cfg || {}).level) || 0.7) : '0';
+            D.el.style.pointerEvents = on ? 'auto' : 'none';
+          };
+          D.timer = setInterval(D.check, 15000);
+        }
+        D.check();
         return '';
       ]]]
 

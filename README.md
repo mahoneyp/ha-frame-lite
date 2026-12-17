@@ -17,6 +17,8 @@ A Home Assistant wall dashboard for a cheap digital photo frame, in the paper-an
   copied next to frame.js
 - **Mail:** turns blue with "Mail's here" when your mail automation sets an `input_datetime`, until someone
   taps Got it (stored in `input_datetime.mail_collected`, created on deploy); next to Laundry on Home
+- **Night dimming:** between set hours (`dim:` in household.yaml) a black layer dims every page; a tap
+  brightens it for a minute without pressing anything underneath. Done in the page, no Fully Kiosk settings
 - **Trash:** weekly pickup with recycling every other week. Orange the day before, red from 7 PM until
   someone taps **Done**
 - **Laundry:** washer and dryer, running or idle, with low battery warnings
