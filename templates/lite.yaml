@@ -4,6 +4,7 @@
 #   frame_trash       weekly pickup, recycling every other week; orange the day before, red from the
 #                     evening until someone taps Done
 #   frame_laundry     washer and dryer: running or idle, with low battery warnings
+#   frame_mail        mail delivered today: highlighted until someone taps Got it
 #   frame_todo        open items of a to-do list; tap one to tick it off
 #   frame_light_lite  frame_light without the grain and glow animation (slow screens)
 #   frame_switch      on/off tile for a switch, in the same look as the light tiles
@@ -132,6 +133,72 @@ frame_laundry:
             <div class="blk-main"><b>${fx.esc(it.name)}</b><span>${fx.esc(sub)}${low ? ` · battery ${Math.round(b)} %` : ''}</span></div></div>`;
         }).join('');
         return `<div class="blk${running ? ' blk--run' : ''}"><div class="label">${fx.esc(variables.title)}</div>${rows}</div>`;
+      ]]]
+
+# delivered: an input_datetime set when the mail comes (e.g. by a mail truck automation). On a day the mail
+# came it's highlighted, "Mail's here", until someone taps Got it, which sets done_helper (input_datetime);
+# Undo takes that back. Other days it shows when the mail last came.
+frame_mail:
+  template: frame
+  update_timer: 1min
+  variables:
+    title: Mail
+    delivered: ''
+    done_helper: input_datetime.mail_collected
+    color: '#2D5BFF'
+  extra_styles: |
+    :host .ml-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
+    :host .blk.ml--new { background: var(--ml-color); color: #FFFFFF; }
+    :host .ml--new .label { color: #FFFFFF; opacity: .9; }
+    :host .ml--new .blk-main span, :host .ml--new .blk-main b { color: #FFFFFF !important; }
+    :host .ml--new .blk-main span { opacity: .85; }
+    :host .ml--new .blk-ico { background: #FFFFFF; color: var(--ml-color); }
+    :host .ml-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; margin: -6px 0;
+      padding: 9px 18px; border-radius: 999px; background: #FFFFFF; color: var(--ml-color); font: 800 16px/1 var(--sans);
+      cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    :host .ml-btn ha-icon { --mdc-icon-size: 20px; width: 20px; height: 20px; }
+    :host .ml-btn:active { opacity: .7; }
+    :host .ml-btn[disabled] { opacity: .5; }
+    :host .ml-undo { all: unset; pointer-events: auto; font: 700 13px/1 var(--sans); text-transform: uppercase; letter-spacing: .06em;
+      color: var(--mute); padding: 6px 0 6px 12px; cursor: pointer; }
+    :host .ml-ok { color: #00A36C; }
+  custom_fields:
+    body: |
+      [[[
+        const fx = variables.fx;
+        if (!fx) return '';
+        const now = new Date(), t0 = fx.day0(now);
+        const ts = (id) => { const h = states[id]; return h && h.attributes.timestamp ? h.attributes.timestamp * 1000 : 0; };
+        const came = ts(variables.delivered), doneAt = ts(variables.done_helper);
+        const today = came >= t0.getTime();
+        const done = today && doneAt >= came;
+        const fresh = today && !done;
+        window.__frameMail = window.__frameMail || ((el, ev) => {
+          ev.stopPropagation();
+          if (el.disabled) return;
+          el.disabled = true;
+          window.__frameHass.callService('input_datetime', 'set_datetime',
+            { entity_id: el.dataset.helper, timestamp: Number(el.dataset.ts) || Math.floor(Date.now() / 1000) })
+            .catch(() => { el.disabled = false; });
+        });
+        const helperOk = !!states[variables.done_helper];
+        let action = '', main = '', sub = '';
+        if (fresh) {
+          main = "Mail's here";
+          sub = `Came at ${fx.time(new Date(came))}`;
+          if (helperOk) action = `<button class="ml-btn" data-helper="${variables.done_helper}" onpointerup="__frameMail(this,event)"><ha-icon icon="mdi:check"></ha-icon>Got it</button>`;
+        } else if (done) {
+          main = `<span class="ml-ok">✓</span> Brought in`;
+          sub = `Came at ${fx.time(new Date(came))}`;
+          if (helperOk) action = `<button class="ml-undo" data-helper="${variables.done_helper}" data-ts="${Math.floor(came / 1000) - 60}" onpointerup="__frameMail(this,event)">Undo</button>`;
+        } else {
+          main = now.getDay() === 0 ? 'No delivery today' : 'Not here yet';
+          sub = came ? `Last came ${fx.dayDiff(new Date(came), now) === -1 ? 'yesterday' : fx.weekday(new Date(came))} ${fx.time(new Date(came))}` : '';
+        }
+        return `<div class="blk${fresh ? ' ml--new' : ''}" style="--ml-color: ${variables.color}">
+          <div class="ml-head"><span class="label">${fx.esc(variables.title)}</span>${action}</div>
+          <div class="blk-row"><span class="blk-ico${fresh ? ' is-on' : ''}"><ha-icon icon="${fresh ? 'mdi:mailbox-up' : 'mdi:mailbox-outline'}"></ha-icon></span>
+            <div class="blk-main"><b>${main}</b><span>${fx.esc(sub)}</span></div></div></div>`;
       ]]]
 
 # entity: a todo.* list. Shows open items with their due date; reloads when the list changes.

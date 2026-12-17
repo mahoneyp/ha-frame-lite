@@ -15,6 +15,8 @@ A Home Assistant wall dashboard for a cheap digital photo frame, in the paper-an
 - **Planes overhead:** the starter's flights module, with the 3D clouds behind the flight card turned off
   (`clouds: false`) and darker planes (`brightness: 0.4`). Needs the Flightradar24 integration and `www/frame/flights.js` + `www/frame/flights/`
   copied next to frame.js
+- **Mail:** turns blue with "Mail's here" when your mail automation sets an `input_datetime`, until someone
+  taps Got it (stored in `input_datetime.mail_collected`, created on deploy)
 - **Trash:** weekly pickup with recycling every other week. Orange the day before, red from 7 PM until
   someone taps **Done**
 - **Laundry:** washer and dryer, running or idle, with low battery warnings

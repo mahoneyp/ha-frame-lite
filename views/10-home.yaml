@@ -25,11 +25,12 @@
         grid-area: main
       layout:
         grid-template-columns: repeat(24, minmax(0, 1fr))
-        grid-template-rows: 172px 196px minmax(0, 1fr)
+        grid-template-rows: 172px 196px minmax(0, 1fr) min-content
         grid-template-areas: |
           "clock clock clock clock clock clock clock clock clock wx wx wx wx wx wx wx wx wx wx who who who who who"
           "next next next next next next next next next next next next next next side side side side side side side side side side"
           "week week week week week week week week week week week week week week side side side side side side side side side side"
+          "mail mail mail mail mail mail mail mail mail mail mail mail mail mail side side side side side side side side side side"
         grid-gap: 14px
         height: calc(100vh - 36px)
         padding: 18px
@@ -89,6 +90,17 @@
             grid-area: week
           variables:
             max: 9
+
+        # delivered: an input_datetime your mail automation sets when the mail comes
+        - type: custom:button-card
+          template: frame_mail
+          view_layout:
+            grid-area: mail
+          triggers_update:
+            - input_datetime.mail_delivered
+            - input_datetime.mail_collected
+          variables:
+            delivered: input_datetime.mail_delivered
 
         - type: custom:layout-card
           layout_type: custom:grid-layout

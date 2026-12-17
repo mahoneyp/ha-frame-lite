@@ -126,16 +126,18 @@ async def deploy(config):
             await call({"type": "lovelace/dashboards/create", "url_path": URL_PATH, "title": "Frame Lite",
                         "icon": "mdi:image-frame", "show_in_sidebar": True, "require_admin": False, "mode": "storage"})
             print(f"created dashboard /{URL_PATH}")
-        # helpers the dashboard needs: input_datetime.trash_out (frame_trash's Done button)
+        # helpers the dashboard needs: input_datetime.trash_out (frame_trash's Done button) and
+        # input_datetime.mail_collected (frame_mail's Got it button)
         states = await call({"type": "get_states"})
-        if not any(s["entity_id"] == "input_datetime.trash_out" for s in states):
-            await call({"type": "input_datetime/create", "name": "Trash out", "has_date": True, "has_time": True,
-                        "icon": "mdi:delete-empty"})
+        for eid, name, icon in (("input_datetime.trash_out", "Trash out", "mdi:delete-empty"),
+                                ("input_datetime.mail_collected", "Mail collected", "mdi:mailbox-open-outline")):
+            if any(s["entity_id"] == eid for s in states):
+                continue
+            await call({"type": "input_datetime/create", "name": name, "has_date": True, "has_time": True, "icon": icon})
             # a new helper starts at midnight today, which would count as "done"; start as not done
             await call({"type": "call_service", "domain": "input_datetime", "service": "set_datetime",
-                        "service_data": {"datetime": "2000-01-01 00:00:00"},
-                        "target": {"entity_id": "input_datetime.trash_out"}})
-            print("created helper input_datetime.trash_out")
+                        "service_data": {"datetime": "2000-01-01 00:00:00"}, "target": {"entity_id": eid}})
+            print(f"created helper {eid}")
         await call({"type": "lovelace/config/save", "url_path": URL_PATH, "config": config})
         print(f"saved: {url}/{URL_PATH}/home")
 
