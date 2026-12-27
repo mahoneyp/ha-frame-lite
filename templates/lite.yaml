@@ -19,7 +19,8 @@
 
 # Rules from the old frame: pickup on Wednesday, recycling when the ISO week of the pickup is even.
 #   Day before pickup:          orange, "Put out tonight", Done button
-#   From warn_hour that day:    red, and it stays red through pickup day until Done is tapped
+#   From warn_hour that day:    red and blinking, through pickup day until Done is tapped
+# Hours and days are in HA's time zone, whatever zone the frame itself is set to.
 #   Done:                       "✓ Out" (tap Undo to take it back) until the pickup day is over
 # Done is stored in done_helper (input_datetime), so every screen and automation sees it.
 frame_trash:
@@ -34,7 +35,8 @@ frame_trash:
   extra_styles: |
     :host .tr-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 22px; }
     :host .blk.tr--soon { background: #F28C28; color: #111111; }
-    :host .blk.tr--late { background: #D7261E; color: #FFFFFF; }
+    :host .blk.tr--late { background: #D7261E; color: #FFFFFF; animation: tr-blink 1.6s steps(1, end) infinite; }
+    @keyframes tr-blink { 50% { background: #7A100C; } }
     :host .tr--soon .label { color: #111111; opacity: .72; }
     :host .tr--late .label { color: #FFFFFF; opacity: .9; }
     :host .tr-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; margin: -6px 0;
@@ -52,7 +54,19 @@ frame_trash:
       [[[
         const fx = variables.fx;
         if (!fx) return '';
-        const now = new Date(), t0 = fx.day0(now);
+        // Wall clock in HA's time zone, not the frame's: a frame set to the wrong zone would turn red at
+        // the wrong hour. The result is a Date whose local fields hold HA's date and time.
+        const tz = hass && hass.config && hass.config.time_zone;
+        const wall = (ms) => {
+          if (!tz) return new Date(ms);
+          try {
+            const p = {};
+            new Intl.DateTimeFormat('en-US', { timeZone: tz, hour12: false, year: 'numeric', month: 'numeric', day: 'numeric',
+              hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(ms)).forEach((x) => { p[x.type] = +x.value; });
+            return new Date(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);
+          } catch (e) { return new Date(ms); }
+        };
+        const now = wall(Date.now()), t0 = fx.day0(now);
         const n = (variables.pickup_day - now.getDay() + 7) % 7;  // days until pickup, 0 = today
         const d = fx.day0(t0, n);
         // ISO week of the pickup day: the week that holds its Thursday
@@ -66,7 +80,10 @@ frame_trash:
         // Done counts for this week's pickup when it was tapped after the last pickup day ended
         const cycleStart = fx.day0(d, -6);
         const h = states[variables.done_helper];
-        const doneAt = h && h.attributes.timestamp ? h.attributes.timestamp * 1000 : 0;
+        // the helper's year ... second fields are already HA wall clock, like `now`
+        const a = h ? h.attributes : {};
+        const doneAt = a.year ? new Date(a.year, a.month - 1, a.day, a.hour || 0, a.minute || 0, a.second || 0).getTime()
+          : a.timestamp ? wall(a.timestamp * 1000).getTime() : 0;
         const done = doneAt >= cycleStart.getTime();
         let stage = '';
         if (n <= 1 && !done) stage = n === 1 && now.getHours() < variables.warn_hour ? 'soon' : 'late';
