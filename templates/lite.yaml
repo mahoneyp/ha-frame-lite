@@ -20,6 +20,7 @@
 # Rules from the old frame: pickup on Wednesday, recycling when the ISO week of the pickup is even.
 #   Day before pickup:          orange, "Put out tonight", Done button
 #   From warn_hour that day:    red and blinking, through pickup day until Done is tapped
+#                               (no blinking during the night dimming, `dim:` from the base template)
 # Hours and days are in HA's time zone, whatever zone the frame itself is set to.
 #   Done:                       "✓ Out" (tap Undo to take it back) until the pickup day is over
 # Done is stored in done_helper (input_datetime), so every screen and automation sees it.
@@ -37,6 +38,7 @@ frame_trash:
     :host .blk.tr--soon { background: #F28C28; color: #111111; }
     :host .blk.tr--late { background: #D7261E; color: #FFFFFF; animation: tr-blink 1.6s steps(1, end) infinite; }
     @keyframes tr-blink { 50% { background: #7A100C; } }
+    :host .blk.tr--still { animation: none; }
     :host .tr--soon .label { color: #111111; opacity: .72; }
     :host .tr--late .label { color: #FFFFFF; opacity: .9; }
     :host .tr-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; margin: -6px 0;
@@ -87,6 +89,11 @@ frame_trash:
         const done = doneAt >= cycleStart.getTime();
         let stage = '';
         if (n <= 1 && !done) stage = n === 1 && now.getHours() < variables.warn_hour ? 'soon' : 'late';
+        // Bedtime: no blinking while the night dimming is on (dim.from to dim.to); it stays red
+        const mins = (v) => { const p = String(v).split(':'); return Number(p[0]) * 60 + (Number(p[1]) || 0); };
+        const k = variables.dim, tm = now.getHours() * 60 + now.getMinutes();
+        const night = !!(k && k.from && k.to) && (mins(k.from) <= mins(k.to)
+          ? tm >= mins(k.from) && tm < mins(k.to) : tm >= mins(k.from) || tm < mins(k.to));
 
         window.__frameTrash = window.__frameTrash || ((el, ev) => {
           ev.stopPropagation();
@@ -111,7 +118,7 @@ frame_trash:
           : stage === 'late' ? (n === 1 ? 'Put the trash out!' : 'Pickup today · not out yet')
           : variables.title;
         const action = stage ? btn : n <= 1 && done ? undo : '';
-        return `<div class="blk mu${stage ? ' tr--' + stage : ''}">
+        return `<div class="blk mu${stage ? ' tr--' + stage : ''}${stage === 'late' && night ? ' tr--still' : ''}">
           <div class="tr-head"><span class="label">${fx.esc(label)}</span>${action}</div>
           <div class="bins"><div class="bin-grp mu-grp">
             <div class="mu-pics">${kinds.map((k, j) => `<span class="mu-pic" style="--i:${j}">${bin(k)}</span>`).join('')}</div>
