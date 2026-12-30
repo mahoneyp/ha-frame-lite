@@ -227,7 +227,7 @@ frame_mail:
             <div class="blk-main"><b>${main}</b><span>${fx.esc(sub)}</span></div></div></div>`;
       ]]]
 
-# entity: a todo.* list. Shows open items with their due date; reloads when the list changes.
+# entity: a todo.* list. Shows open items with their due date, soonest first; reloads when the list changes.
 # Tap an item to tick it off: it is crossed out at once and completed after `delay` seconds,
 # so a second tap in that time takes it back.
 frame_todo:
@@ -290,13 +290,18 @@ frame_todo:
           }, Number(el.dataset.delay) * 1000);
         });
         const now = new Date();
-        const open = ((list && list.items) || []).filter((i) => i.status === 'needs_action');
+        const dueAt = (i) => new Date(/^\d{4}-\d\d-\d\d$/.test(i.due) ? `${i.due}T00:00:00` : i.due);
+        // soonest first; items without a due date go last, in the list's own order
+        const open = ((list && list.items) || []).filter((i) => i.status === 'needs_action')
+          .sort((a, b) => (a.due && b.due ? dueAt(a) - dueAt(b) : (a.due ? 0 : 1) - (b.due ? 0 : 1)));
         const rows = open.slice(0, variables.max).map((i) => {
           let due = '';
           if (i.due) {
-            const d = /^\d{4}-\d\d-\d\d$/.test(i.due) ? new Date(`${i.due}T00:00:00`) : new Date(i.due);
-            const late = fx.dayDiff(d, now) < 0;
-            due = `<small${late ? ' class="is-late"' : ''}>${late ? 'Overdue' : fx.dayLabel(d, now)}</small>`;
+            const d = dueAt(i);
+            const days = fx.dayDiff(d, now), late = days < 0;
+            // a weekday alone means the coming one, so a week or more away shows the date
+            const label = days < 7 ? fx.dayLabel(d, now) : d.toLocaleDateString(fx.lang, { month: 'short', day: 'numeric' });
+            due = `<small${late ? ' class="is-late"' : ''}>${late ? 'Overdue' : label}</small>`;
           }
           const isDone = !!pending[`${id}|${i.uid}`];
           return `<button class="td${isDone ? ' is-done' : ''}" data-entity="${id}" data-uid="${fx.esc(i.uid)}" data-delay="${variables.delay}" onpointerup="__frameTodoTap(this,event)">
